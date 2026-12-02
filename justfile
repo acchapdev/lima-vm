@@ -1,6 +1,6 @@
 # Lima VM helper. Run `just` to list recipes.
-# Templates live in ./templates (rocky8, rocky9, rocky8-hpc, rocky9-hpc,
-# ubuntu26.04, arch, fedora44). VM name defaults to the template name.
+# Templates live in ./templates (rocky9, rocky9-hpc, ubuntu26.04, arch,
+# fedora44). VM name defaults to the template name.
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
