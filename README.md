@@ -102,7 +102,7 @@ Provision scripts run only once per VM; marker files `/var/lib/lima-provisioned-
 `just reprovision <vm>` runs them again. `just render <template>` prints the fully merged template.
 
 **To add a template**, copy one of the existing files, change the `_images/...` line
-(see `ls $(brew --prefix)/share/lima/templates/_images`) and pick a network file.
+(browse with `just lima-templates <distro>` and `just lima-template <name>`) and pick a network file.
 
 ## Networking
 
@@ -153,7 +153,7 @@ Run `just` for the full list. Arguments are positional, for example `just stop v
 | Group | Recipes |
 |-------|---------|
 | setup | `install`, `install-network`, `doctor` |
-| templates | `templates`, `validate [template]`, `render <template>` |
+| templates | `templates`, `validate [template]`, `render <template>`, `lima-templates [filter]`, `lima-template <name>` |
 | lifecycle | `create`, `up`, `start`, `stop <vm> [yes=force]`, `restart`, `delete <vm> [yes]`, `rebuild`, `scratch [template]`, `clone`, `rename`, `factory-reset`, `protect`, `unprotect`, `start-all`, `stop-all` |
 | access | `sh <vm> [cmd]`, `ssh <vm>`, `ssh-config`, `terminfo <vm>`, `ip <vm> [yes]`, `ips`, `cp <src> <dst>`, `share` |
 | inspect | `ls`, `info <vm>`, `check <vm>`, `logs <vm>`, `provision-log <vm>`, `du` |

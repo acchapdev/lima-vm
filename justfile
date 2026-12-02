@@ -87,6 +87,47 @@ validate template="":
 render template:
   limactl template copy --embed-all {{tpl_dir}}/{{template}}.yaml -
 
+# Browse Lima's built-in templates, optionally filtered by name or description (e.g. just lima-templates rocky)
+[group('templates')]
+lima-templates filter="":
+  #!/usr/bin/env bash
+  set -euo pipefail
+  dir="$(dirname "$(readlink -f "$(command -v limactl)")")/../share/lima/templates"
+  # Descriptions come from Lima's templates/README.md ("- [`name`](./x.yaml), `alias`: Description").
+  descs=$(perl -ne '
+    next unless /^- \[`([^`]+)`\]\([^)]*\)(.*)$/;
+    my ($n, $rest) = ($1, $2);
+    my ($pre, $d) = $rest =~ /^(.*?):\s*(.*)$/ ? ($1, $2) : ($rest, "");
+    $d = $1 if $d eq "" && $pre =~ /\((.*)\)\s*$/;
+    if ($d eq "" && $pre =~ /^,\s*([^`].*)$/) { ($d, $pre) = ($1, "") }   # "- [`x`](x.yaml), Desc"
+    $d =~ s/[\x{2B50}\x{2606}]|\xe2\xad\x90|\xe2\x98\x86//g;
+    $d =~ s/\[([^\]]+)\]\([^)]*\)/$1/g;
+    print "$n\t$d\n";
+    print "$_\t$d (alias of $n)\n" for ($pre =~ /`([^`]+)`/g);
+  ' "$dir/README.md" 2>/dev/null || true)
+  limactl create --list-templates | while read -r name; do
+    d=$(awk -F'\t' -v n="$name" '$1==n{print $2; exit}' <<<"$descs")
+    if [ -z "$d" ] && head -1 "$dir/$name.yaml" 2>/dev/null | grep -q "^# "; then
+      d=$(head -1 "$dir/$name.yaml" | sed "s/^# //" | cut -c1-80)   # fall back to the file's first comment
+    fi
+    printf "%-34s %s\n" "$name" "$d"
+  done | grep -i -- "{{filter}}" || { echo "no built-in templates match '{{filter}}'" >&2; exit 1; }
+  echo
+  echo "View one:   just lima-template <name>"
+  echo "Try one:    limactl start --name=<vm> template:<name>"
+  echo "Adopt one:  copy a templates/*.yaml and point its first base at template:_images/<distro>"
+
+# Show a Lima built-in template's YAML (e.g. just lima-template rocky-10)
+[group('templates')]
+lima-template name:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  if command -v bat >/dev/null; then
+    limactl template copy "template:{{name}}" - | bat --language yaml --style plain --paging never
+  else
+    limactl template copy "template:{{name}}" -
+  fi
+
 # ------------------------------------------------------------------ lifecycle
 
 # Create a VM from a template without starting it. Extra args go to limactl (e.g. --cpus 8 --memory 16 --disk 100)
