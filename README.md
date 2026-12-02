@@ -3,7 +3,7 @@
 A [`just`](https://github.com/casey/just) wrapper and set of templates for
 [Lima](https://lima-vm.io) Linux VMs on Apple Silicon Macs.
 
-- **Seven templates:** Rocky 8/9, HPC variants of Rocky 8/9, Ubuntu 26.04, Arch and Fedora 44. Each comes with dev tools and rootless podman.
+- **Five templates:** Rocky 9, an HPC variant of Rocky 9, Ubuntu 26.04, Arch and Fedora 44. Each comes with dev tools and rootless podman.
 - **HPC templates** add Lmod, OpenMPI, Apptainer and a dev toolchain, on a network where VMs can reach each other.
 - **One-command clusters:** `just cluster` brings up N nodes with `/etc/hosts` and passwordless ssh between them.
 - **Recipes for the whole VM lifecycle:** create, start, stop, delete, rebuild, clone, shell, ssh, copy, IPs, logs, upgrades and more.
@@ -56,9 +56,7 @@ Extra arguments after the name go straight to `limactl create`.
 
 | Template      | Distro           | Network            | Extras |
 |---------------|------------------|--------------------|--------|
-| `rocky8`      | Rocky Linux 8    | vzNAT              | base tools, podman |
 | `rocky9`      | Rocky Linux 9    | vzNAT              | base tools, podman |
-| `rocky8-hpc`  | Rocky Linux 8    | shared (socket_vmnet) | + HPC extras, Python 3.11 |
 | `rocky9-hpc`  | Rocky Linux 9    | shared (socket_vmnet) | + HPC extras |
 | `ubuntu26.04` | Ubuntu 26.04 LTS | vzNAT              | base tools, podman |
 | `arch`        | Arch Linux       | vzNAT              | base tools, podman |
@@ -73,8 +71,8 @@ common `-devel` libraries. `/opt/modulefiles` and `/share/modulefiles` are added
 
 **Every VM gets:**
 - 4 CPUs, 8 GiB RAM and a 50 GiB disk (override with `--cpus/--memory/--disk`)
-- your Mac home directory mounted **read-only**
-- this repo's `share/` directory mounted **read-write** at `/share`, for passing files back and forth
+- one mount: this repo's `share/` directory, **read-write** at `/share`, for passing files back and forth.
+  Your Mac home directory is **not** mounted, so VMs are isolated from it.
 
 ### How templates are built
 
@@ -84,15 +82,15 @@ Each template is a short list of `base:` layers:
 # templates/rocky9-hpc.yaml
 base:
 - template:_images/rocky-9      # Lima's built-in image list (stays current as Lima updates)
-- ./_common/base.yaml           # resources, mounts, base packages + podman
+- ./_common/base.yaml           # resources, base packages + podman
 - ./_common/hpc.yaml            # HPC extras
 - ./_common/net-shared.yaml     # exactly one network file
 ```
 
 | File | Purpose |
 |------|---------|
-| `_common/base.yaml` | vz/virtiofs, resources, `~` mount, base-package provisioning (dnf / apt / pacman) |
-| `_common/hpc.yaml` | HPC extras (EL only) |
+| `_common/base.yaml` | vz/virtiofs, resources, no host mounts, base-package provisioning (dnf / apt / pacman) |
+| `_common/hpc.yaml` | HPC extras (EL 9+ only) |
 | `_common/net-vznat.yaml` | vzNAT: reachable from the Mac, no sudo needed |
 | `_common/net-shared.yaml` | socket_vmnet `shared`: reachable from the Mac **and from other VMs** |
 
@@ -122,7 +120,7 @@ The cluster recipes use the `-hpc` templates, because those are on the shared ne
 
 ```sh
 just cluster                         # node1..node3 from rocky9-hpc
-just cluster rocky8-hpc 4 el8n       # el8n1..el8n4
+just cluster rocky9-hpc 4 c          # c1..c4
 just cluster-ls node                 # names + IPs
 just cluster-run node 'hostname; nproc'
 just sh node1 ssh node2 hostname     # passwordless ssh between nodes
@@ -170,8 +168,11 @@ Run `just` for the full list. Arguments are positional, for example `just stop v
   `just check <vm>` detects the failure (`just up` runs it for you), and `just provision-log <vm>` shows the cloud-init output.
 - **The shared network won't start, or `doctor` says "sudoers OUT OF SYNC".** This usually happens after a Lima
   upgrade. Run `just install-network` again in a real terminal.
-- **Lima warns that the `share` mount overlaps the `~` mount.** You can ignore this. On virtiofs,
-  `/share` is writable and `~` stays read-only.
+- **Why is there no Rocky 8?** The EL8 aarch64 kernel uses 64 KB memory pages, and Apple Silicon CPUs only support
+  4 KB, so it can't boot under `vz` or qemu (`EFI stub: ERROR: This 64 KB granule kernel is not supported`).
+  EL9 uses 4 KB pages and works.
+- **Want your Mac home inside a VM?** Add `--mount ~` (read-only) or `--mount ~:w` to `just up`/`just create`.
+  Lima will then warn that `share/` overlaps `~`. The warning is harmless.
 - **Rocky packages such as htop, Lmod or Apptainer aren't found.** Lima installs `epel-release` but disables the
   repo. The provisioning scripts turn it back on; if you write your own, run `dnf config-manager --set-enabled epel`.
 - **You want the same setting on every VM.** Put it in `~/.lima/_config/override.yaml` (applied on every start).

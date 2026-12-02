@@ -10,11 +10,19 @@ cpus: 4
 memory: 8GiB
 disk: 50GiB
 
-# ~ is read-only. The justfile adds <repo>/share as a writable mount at /share
-# (via --set at create time, so the repo can live anywhere).
-mounts:
-- location: "~"
-  writable: false
+# The Mac home directory is NOT mounted (isolation). The only mount is
+# <repo>/share -> /share (read-write), added by the justfile via --set at
+# create time so the repo can live anywhere.
+mounts: []
+
+# Don't try to forward the guest's rpcbind (port 111) to the Mac; macOS already
+# uses it, which otherwise produces "address already in use" warnings.
+portForwards:
+- guestIP: "0.0.0.0"        # rpcbind binds 0.0.0.0; match any interface
+  guestIPMustBeZero: false
+  guestPort: 111
+  proto: any
+  ignore: true
 
 provision:
 # Base dev tools + rootless podman, for dnf / apt / pacman distros.
@@ -29,13 +37,10 @@ provision:
     if command -v dnf >/dev/null; then
       . /etc/os-release
       if [ "${ID}" != "fedora" ]; then
-        # EL: EPEL + CRB/PowerTools (htop etc. live in EPEL)
+        # EL 9+: EPEL + CRB (htop etc. live in EPEL)
         dnf install -y epel-release dnf-plugins-core
         dnf config-manager --set-enabled epel   # Lima installs EPEL but leaves it disabled
-        case "${VERSION_ID%%.*}" in
-          8) dnf config-manager --set-enabled powertools ;;
-          *) dnf config-manager --set-enabled crb ;;
-        esac
+        dnf config-manager --set-enabled crb
       fi
       dnf install -y --allowerasing \
         git vim-enhanced curl wget tmux htop jq rsync make gcc unzip \
