@@ -25,6 +25,16 @@ portForwards:
   ignore: true
 
 provision:
+# If the host terminal's $TERM (e.g. xterm-rex) has no terminfo in the guest, fall
+# back to xterm-256color. `just terminfo <vm>` installs the real entry.
+- mode: data
+  path: /etc/profile.d/zz-term-fallback.sh
+  permissions: 644
+  content: |
+    if [ -n "${TERM:-}" ] && command -v infocmp >/dev/null 2>&1 && ! infocmp "$TERM" >/dev/null 2>&1; then
+      export TERM=xterm-256color
+    fi
+
 # Base dev tools + rootless podman, for dnf / apt / pacman distros.
 # Runs once per VM (guarded by a marker file); delete the marker to re-run.
 - mode: system
