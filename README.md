@@ -155,7 +155,7 @@ Run `just` for the full list. Arguments are positional, for example `just stop v
 | setup | `install`, `install-network`, `doctor` |
 | templates | `templates`, `validate [template]`, `render <template>` |
 | lifecycle | `create`, `up`, `start`, `stop <vm> [yes=force]`, `restart`, `delete <vm> [yes]`, `rebuild`, `scratch [template]`, `clone`, `rename`, `factory-reset`, `protect`, `unprotect`, `start-all`, `stop-all` |
-| access | `sh <vm> [cmd]`, `ssh <vm>`, `ssh-config`, `ip <vm> [yes]`, `ips`, `cp <src> <dst>`, `share` |
+| access | `sh <vm> [cmd]`, `ssh <vm>`, `ssh-config`, `terminfo <vm>`, `ip <vm> [yes]`, `ips`, `cp <src> <dst>`, `share` |
 | inspect | `ls`, `info <vm>`, `check <vm>`, `logs <vm>`, `provision-log <vm>`, `du` |
 | maintenance | `upgrade <vm>`, `reprovision <vm>`, `edit <vm>`, `prune` |
 | cluster | `cluster`, `cluster-sync`, `cluster-ls`, `cluster-run`, `cluster-start`, `cluster-stop`, `cluster-delete` |
@@ -175,6 +175,10 @@ Run `just` for the full list. Arguments are positional, for example `just stop v
   Lima will then warn that `share/` overlaps `~`. The warning is harmless.
 - **Rocky packages such as htop, Lmod or Apptainer aren't found.** Lima installs `epel-release` but disables the
   repo. The provisioning scripts turn it back on; if you write your own, run `dnf config-manager --set-enabled epel`.
+- **`clear` or `vim` says `'xterm-foo': unknown terminal type`.** Your terminal (Rex, Ghostty, kitty, ...) sets a `$TERM`
+  that the guest doesn't know about. `just up`, `start` and `restart` copy your local terminfo into the VM automatically, and
+  `just terminfo <vm>` does it by hand (for example for VMs created outside this justfile). New VMs also fall back to
+  `xterm-256color` when `$TERM` is unknown.
 - **You want the same setting on every VM.** Put it in `~/.lima/_config/override.yaml` (applied on every start).
 
 ## License

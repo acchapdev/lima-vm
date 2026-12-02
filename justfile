@@ -106,6 +106,7 @@ up template name=replace(template, ".", "") *args:
   fi
   limactl start --tty=false {{name}}
   just check {{name}}
+  just terminfo {{name}} || true
   echo "IP: $(just ip {{name}} 2>/dev/null || echo n/a)"
 
 # Check that a VM's provisioning scripts succeeded (Lima reports READY even if they fail)
@@ -122,6 +123,7 @@ check name:
 [group('lifecycle')]
 start name:
   limactl start --tty=false {{name}}
+  -just terminfo {{name}}
 
 # Stop (shut down) a VM. `just stop <vm> yes` kills it
 [group('lifecycle')]
@@ -132,6 +134,7 @@ stop name force="no":
 [group('lifecycle')]
 restart name:
   limactl restart --tty=false {{name}}
+  -just terminfo {{name}}
 
 # Delete a VM (asks first; pass yes to skip the prompt)
 [group('lifecycle')]
@@ -159,6 +162,7 @@ scratch template="rocky9":
   trap 'limactl delete --force "$name"' EXIT
   limactl create --tty=false {{share_mount}} --name="$name" {{tpl_dir}}/{{template}}.yaml
   limactl start --tty=false "$name"
+  just terminfo "$name" || true
   limactl shell "$name"
 
 # Clone a (stopped) VM
@@ -192,6 +196,7 @@ start-all:
   #!/usr/bin/env bash
   for n in $(limactl list --format '{{{{.Name}} {{{{.Status}}' | awk '$2=="Stopped"{print $1}'); do
     limactl start --tty=false "$n"
+    just terminfo "$n" || true
   done
 
 # Stop every running VM
@@ -213,6 +218,20 @@ sh name *cmd:
 [group('access')]
 ssh name *args:
   ssh -F {{lima_home}}/{{name}}/ssh.config {{args}} lima-{{name}}
+
+# Install your terminal's terminfo ($TERM, e.g. xterm-rex) in a VM so clear/vim/htop work.
+# Runs automatically after up/start/restart/cluster; harmless to re-run.
+[group('access')]
+terminfo name term=env("TERM", ""):
+  #!/usr/bin/env bash
+  set -euo pipefail
+  t="{{term}}"
+  case "$t" in ""|dumb) exit 0 ;; esac
+  infocmp -x "$t" >/dev/null 2>&1 || { echo "no local terminfo for $t; skipping" >&2; exit 0; }
+  limactl shell {{name}} infocmp "$t" >/dev/null 2>&1 && exit 0   # guest already knows it
+  # Compile system-wide (as root) so it also works under sudo.
+  infocmp -x "$t" | limactl shell {{name}} sudo tic -x - 2>/dev/null
+  echo "installed terminfo $t in {{name}}"
 
 # Print the Include line to add to ~/.ssh/config so `ssh lima-<name>` works everywhere
 [group('access')]
@@ -296,6 +315,7 @@ upgrade name:
 reprovision name:
   limactl shell {{name}} sudo rm -f /var/lib/lima-provisioned-base /var/lib/lima-provisioned-hpc
   limactl restart --tty=false {{name}}
+  -just terminfo {{name}}
 
 # Edit a VM's lima.yaml (VM must be stopped)
 [group('maintenance')]
@@ -357,6 +377,8 @@ cluster-sync prefix="node":
   for n in $nodes; do hosts+="$(just ip "$n") $n lima-$n"$'\n'; done
   hosts+="# END just-cluster {{prefix}}"
   echo "$hosts"
+
+  for n in $nodes; do just terminfo "$n" >/dev/null || true; done
 
   for n in $nodes; do
     printf '%s\n' "$hosts" | limactl shell "$n" sudo bash -c \
