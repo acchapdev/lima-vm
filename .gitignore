@@ -1,0 +1,6 @@
+# VM exchange dir: keep the directory, ignore its contents
+share/*
+!share/.keep
+
+# macOS
+.DS_Store

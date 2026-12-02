@@ -1,0 +1,61 @@
+# Shared settings for every VM template in this directory.
+# Pulled in via `base:` from each distro template; values set in the distro
+# template (or via `just create ... --cpus N`) take precedence.
+minimumLimaVersion: 2.0.0
+
+vmType: vz
+mountType: virtiofs
+
+cpus: 4
+memory: 8GiB
+disk: 50GiB
+
+# ~ is read-only. The justfile adds <repo>/share as a writable mount at /share
+# (via --set at create time, so the repo can live anywhere).
+mounts:
+- location: "~"
+  writable: false
+
+provision:
+# Base dev tools + rootless podman, for dnf / apt / pacman distros.
+# Runs once per VM (guarded by a marker file); delete the marker to re-run.
+- mode: system
+  script: |
+    #!/bin/bash
+    set -eux -o pipefail
+    MARKER=/var/lib/lima-provisioned-base
+    [ -f "$MARKER" ] && exit 0
+
+    if command -v dnf >/dev/null; then
+      . /etc/os-release
+      if [ "${ID}" != "fedora" ]; then
+        # EL: EPEL + CRB/PowerTools (htop etc. live in EPEL)
+        dnf install -y epel-release dnf-plugins-core
+        dnf config-manager --set-enabled epel   # Lima installs EPEL but leaves it disabled
+        case "${VERSION_ID%%.*}" in
+          8) dnf config-manager --set-enabled powertools ;;
+          *) dnf config-manager --set-enabled crb ;;
+        esac
+      fi
+      dnf install -y --allowerasing \
+        git vim-enhanced curl wget tmux htop jq rsync make gcc unzip \
+        bash-completion tar which procps-ng podman
+    elif command -v apt-get >/dev/null; then
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update
+      apt-get install -y \
+        git vim curl wget tmux htop jq rsync make gcc unzip \
+        bash-completion podman uidmap
+    elif command -v pacman >/dev/null; then
+      pacman -Syu --noconfirm --needed \
+        git vim curl wget tmux htop jq rsync make gcc unzip \
+        bash-completion which podman
+    fi
+
+    # subuid/subgid for rootless podman
+    U="{{.User}}"
+    grep -q "^${U}:" /etc/subuid 2>/dev/null || usermod --add-subuids 100000-165535 "$U"
+    grep -q "^${U}:" /etc/subgid 2>/dev/null || usermod --add-subgids 100000-165535 "$U"
+    loginctl enable-linger "$U" || true
+
+    touch "$MARKER"

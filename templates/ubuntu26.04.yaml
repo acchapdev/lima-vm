@@ -1,0 +1,8 @@
+# Ubuntu 26.04 LTS + base dev tools + podman
+# Create: just create ubuntu26.04 [name]
+minimumLimaVersion: 2.0.0
+
+base:
+- template:_images/ubuntu-26.04
+- ./_common/base.yaml
+- ./_common/net-vznat.yaml
