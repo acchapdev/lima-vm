@@ -1,0 +1,4 @@
+# vzNAT: VM gets a 192.168.64.x IP reachable from the Mac (not VM-to-VM). No sudo.
+minimumLimaVersion: 2.0.0
+networks:
+- vzNAT: true

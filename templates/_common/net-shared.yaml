@@ -1,0 +1,6 @@
+# socket_vmnet "shared" network (192.168.105.0/24, see ~/.lima/_config/networks.yaml).
+# Reachable from the Mac AND from other VMs on the same network, for clusters.
+# Requires /opt/socket_vmnet and /etc/sudoers.d/lima (both installed).
+minimumLimaVersion: 2.0.0
+networks:
+- lima: shared

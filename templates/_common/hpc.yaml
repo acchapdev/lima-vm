@@ -1,0 +1,47 @@
+# HPC-ish extras for EL (Rocky) VMs: dev toolchain, Lmod, Python,
+# OpenMPI and Apptainer. Mimics a typical cluster login node such as Sol.
+minimumLimaVersion: 2.0.0
+
+provision:
+- mode: system
+  script: |
+    #!/bin/bash
+    set -eux -o pipefail
+    MARKER=/var/lib/lima-provisioned-hpc
+    [ -f "$MARKER" ] && exit 0
+    . /etc/os-release
+    MAJOR="${VERSION_ID%%.*}"
+
+    # EPEL/CRB are also enabled by base.yaml; repeat here so ordering doesn't matter.
+    dnf install -y epel-release dnf-plugins-core
+    dnf config-manager --set-enabled epel   # Lima installs EPEL but leaves it disabled
+    if [ "$MAJOR" = 8 ]; then
+      dnf config-manager --set-enabled powertools
+    else
+      dnf config-manager --set-enabled crb
+    fi
+
+    dnf groupinstall -y "Development Tools"
+    dnf install -y \
+      Lmod \
+      python3 python3-devel python3-pip \
+      openmpi openmpi-devel \
+      apptainer \
+      cmake gcc-gfortran \
+      openssl-devel zlib-devel bzip2-devel xz-devel libffi-devel \
+      readline-devel sqlite-devel ncurses-devel \
+      numactl numactl-devel hwloc hwloc-devel
+
+    # Rocky 8 ships python 3.6 as python3; add a modern one alongside.
+    if [ "$MAJOR" = 8 ]; then
+      dnf install -y python3.11 python3.11-devel python3.11-pip
+    fi
+
+    # Site module tree for your own modulefiles (writable via /share if you like).
+    mkdir -p /opt/modulefiles
+    cat >/etc/profile.d/zz-local-modules.sh <<'EOF'
+    [ -d /opt/modulefiles ] && module use /opt/modulefiles 2>/dev/null
+    [ -d /share/modulefiles ] && module use /share/modulefiles 2>/dev/null
+    EOF
+
+    touch "$MARKER"
